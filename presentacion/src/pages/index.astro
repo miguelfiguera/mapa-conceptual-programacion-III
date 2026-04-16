@@ -1,0 +1,30 @@
+---
+import MapLayout from '../layouts/MapLayout.astro';
+import ConceptMap from '../components/ConceptMap.astro';
+import { overviewMap } from '../data/overview-map';
+import { typescriptMap } from '../data/typescript-map';
+import { nodejsMap } from '../data/nodejs-map';
+---
+
+<MapLayout title="Mapa Conceptual · TypeScript y Node.js">
+  <ConceptMap
+    data={overviewMap}
+    title="Visión General"
+    subtitle="Relación entre el lenguaje TypeScript y el entorno Node.js"
+    badge="Panorama"
+  />
+
+  <ConceptMap
+    data={typescriptMap}
+    title="TypeScript"
+    subtitle="Fundamentos del superset tipado de JavaScript"
+    badge="Rama 01"
+  />
+
+  <ConceptMap
+    data={nodejsMap}
+    title="Node.js"
+    subtitle="Fundamentos del entorno JavaScript del servidor"
+    badge="Rama 02"
+  />
+</MapLayout>

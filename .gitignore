@@ -1,0 +1,6 @@
+node_modules/
+.astro/
+presentacion/dist/
+mapa-conceptual/dist/*.map
+.DS_Store
+*.log

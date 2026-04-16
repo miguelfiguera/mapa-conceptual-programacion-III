@@ -1,0 +1,351 @@
+---
+import type { ConceptMapData, MapNode, MapLink } from '../data/types';
+
+interface Props {
+  data: ConceptMapData;
+  title: string;
+  subtitle?: string;
+  badge: string;
+}
+
+const { data, title, subtitle, badge } = Astro.props;
+
+// Convertimos mm a unidades SVG usando viewBox en mm para trabajar nativamente
+// A4 portrait útil: 190 x 277 mm
+const SCALE = 3; // factor para que el SVG tenga buen tamaño en pantalla
+const vbWidth = data.width * SCALE;
+const vbHeight = data.height * SCALE;
+
+// Dimensiones por defecto de los nodos (en mm)
+function nodeDims(node: MapNode): { w: number; h: number } {
+  if (node.w && node.h) return { w: node.w, h: node.h };
+
+  const lines = node.label.split('\n').length;
+  // Ancho base según tipo
+  const baseW = {
+    root: 48,
+    typescript: 40,
+    nodejs: 40,
+    section: 38,
+    leaf: 28,
+  }[node.tone];
+
+  // Alto base + alto por línea adicional
+  const baseH = {
+    root: 14,
+    typescript: 14,
+    nodejs: 14,
+    section: 12,
+    leaf: 10,
+  }[node.tone];
+
+  // Ajuste por texto largo: ~1.8mm por carácter promedio
+  const longestLine = Math.max(...node.label.split('\n').map((l) => l.length));
+  const computedW = Math.max(baseW, longestLine * 2);
+
+  return {
+    w: computedW,
+    h: baseH + (lines - 1) * 4,
+  };
+}
+
+interface Positioned {
+  node: MapNode;
+  cx: number; // centro x en mm
+  cy: number; // centro y en mm
+  w: number;
+  h: number;
+}
+
+// Precalcular posiciones (las coords del nodo son su centro)
+const positioned: Record<string, Positioned> = {};
+for (const n of data.nodes) {
+  const { w, h } = nodeDims(n);
+  positioned[n.id] = { node: n, cx: n.x, cy: n.y, w, h };
+}
+
+// Calcular path bezier entre dos nodos
+interface LinkPath {
+  link: MapLink;
+  d: string;
+  midX: number;
+  midY: number;
+}
+
+function buildLinkPath(link: MapLink): LinkPath | null {
+  const from = positioned[link.from];
+  const to = positioned[link.to];
+  if (!from || !to) return null;
+
+  // Punto de salida: centro inferior del nodo origen
+  // Punto de entrada: centro superior del nodo destino
+  let startX = from.cx;
+  let startY = from.cy + from.h / 2;
+  let endX = to.cx;
+  let endY = to.cy - to.h / 2;
+
+  // Si el destino está arriba, invertir
+  if (to.cy < from.cy) {
+    startY = from.cy - from.h / 2;
+    endY = to.cy + to.h / 2;
+  }
+
+  // Si están a la misma altura, conectar laterales
+  if (Math.abs(to.cy - from.cy) < Math.max(from.h, to.h) * 0.6) {
+    if (to.cx > from.cx) {
+      startX = from.cx + from.w / 2;
+      startY = from.cy;
+      endX = to.cx - to.w / 2;
+      endY = to.cy;
+    } else {
+      startX = from.cx - from.w / 2;
+      startY = from.cy;
+      endX = to.cx + to.w / 2;
+      endY = to.cy;
+    }
+  }
+
+  // Punto de control según la curvatura solicitada
+  const dx = endX - startX;
+  const dy = endY - startY;
+  const mx = (startX + endX) / 2;
+  const my = (startY + endY) / 2;
+
+  let cpx = mx;
+  let cpy = my;
+
+  if (link.curve === 'left') {
+    cpx = mx - Math.abs(dx) * 0.2 - 6;
+    cpy = my + dy * 0.15;
+  } else if (link.curve === 'right') {
+    cpx = mx + Math.abs(dx) * 0.2 + 6;
+    cpy = my + dy * 0.15;
+  } else {
+    // straight: apenas curva para mantener estética
+    cpx = mx;
+    cpy = my - Math.sign(dy) * 2;
+  }
+
+  // Calcular punto medio de la curva cuadrática (t=0.5)
+  const t = 0.5;
+  const midX = (1 - t) * (1 - t) * startX + 2 * (1 - t) * t * cpx + t * t * endX;
+  const midY = (1 - t) * (1 - t) * startY + 2 * (1 - t) * t * cpy + t * t * endY;
+
+  const d = `M ${startX},${startY} Q ${cpx},${cpy} ${endX},${endY}`;
+
+  return { link, d, midX, midY };
+}
+
+const linkPaths = data.links
+  .map(buildLinkPath)
+  .filter((p): p is LinkPath => p !== null);
+
+// Clasificación de tonos
+function nodeClass(tone: MapNode['tone']): string {
+  return `node node-${tone}`;
+}
+---
+
+<section class="map-page">
+  <div class="page-header">
+    <span class="badge">{badge}</span>
+    <h1>{title}</h1>
+    {subtitle && <p class="subtitle">{subtitle}</p>}
+  </div>
+
+  <div class="svg-wrap">
+    <svg
+      class="concept-svg"
+      viewBox={`0 0 ${data.width} ${data.height}`}
+      preserveAspectRatio="xMidYMid meet"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <defs>
+        <marker
+          id="arrow-default"
+          viewBox="0 0 10 10"
+          refX="9"
+          refY="5"
+          markerWidth="5"
+          markerHeight="5"
+          orient="auto-start-reverse"
+        >
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" />
+        </marker>
+      </defs>
+
+      {/* Líneas de conexión */}
+      <g class="links">
+        {linkPaths.map((lp) => (
+          <path
+            d={lp.d}
+            class="link-path"
+            fill="none"
+            marker-end="url(#arrow-default)"
+          />
+        ))}
+      </g>
+
+      {/* Etiquetas conectivas */}
+      <g class="link-labels">
+        {linkPaths.map((lp) => {
+          const w = Math.max(lp.link.label.length * 1.4, 8);
+          return (
+            <g transform={`translate(${lp.midX}, ${lp.midY})`}>
+              <rect
+                x={-w / 2}
+                y={-2.2}
+                width={w}
+                height={4.4}
+                rx={2.2}
+                class="link-label-bg"
+              />
+              <text
+                x={0}
+                y={0.6}
+                text-anchor="middle"
+                class="link-label-text"
+              >{lp.link.label}</text>
+            </g>
+          );
+        })}
+      </g>
+
+      {/* Nodos */}
+      <g class="nodes">
+        {Object.values(positioned).map((p) => {
+          const { node, cx, cy, w, h } = p;
+          const lines = node.label.split('\n');
+          const lineHeight = node.tone === 'leaf' ? 3.2 : 3.8;
+          const totalH = lines.length * lineHeight;
+          return (
+            <g transform={`translate(${cx}, ${cy})`} class={nodeClass(node.tone)}>
+              <rect
+                x={-w / 2}
+                y={-h / 2}
+                width={w}
+                height={h}
+                rx={node.tone === 'root' ? h / 2 : 3}
+                ry={node.tone === 'root' ? h / 2 : 3}
+                class="node-shape"
+              />
+              {lines.map((line, i) => (
+                <text
+                  x={0}
+                  y={-totalH / 2 + lineHeight * (i + 0.75)}
+                  text-anchor="middle"
+                  class="node-text"
+                >{line}</text>
+              ))}
+            </g>
+          );
+        })}
+      </g>
+    </svg>
+  </div>
+
+  <div class="page-foot">
+    <span>Mapa Conceptual · Programación · UNETI La Victoria</span>
+  </div>
+</section>
+
+<style>
+  .concept-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  /* ==== Nodos por tono ==== */
+  .node .node-shape {
+    stroke-width: 0.4;
+  }
+
+  .node-root .node-shape {
+    fill: #8b5cf6;
+    stroke: #6d28d9;
+  }
+
+  .node-typescript .node-shape {
+    fill: #3178c6;
+    stroke: #1e5a96;
+  }
+
+  .node-nodejs .node-shape {
+    fill: #3c873a;
+    stroke: #2a6228;
+  }
+
+  .node-section .node-shape {
+    fill: #f1f5f9;
+    stroke: #475569;
+    stroke-width: 0.5;
+  }
+
+  .node-leaf .node-shape {
+    fill: #ffffff;
+    stroke: #94a3b8;
+    stroke-width: 0.3;
+  }
+
+  /* ==== Texto de nodos ==== */
+  .node-text {
+    font-family: 'Inter', sans-serif;
+    font-weight: 600;
+    pointer-events: none;
+  }
+
+  .node-root .node-text {
+    fill: white;
+    font-size: 3.4px;
+    font-weight: 700;
+  }
+
+  .node-typescript .node-text {
+    fill: white;
+    font-size: 3.4px;
+    font-weight: 700;
+  }
+
+  .node-nodejs .node-text {
+    fill: white;
+    font-size: 3.4px;
+    font-weight: 700;
+  }
+
+  .node-section .node-text {
+    fill: #0f172a;
+    font-size: 2.8px;
+    font-weight: 700;
+  }
+
+  .node-leaf .node-text {
+    fill: #1e293b;
+    font-size: 2.3px;
+    font-weight: 500;
+  }
+
+  /* ==== Líneas de enlace ==== */
+  .link-path {
+    stroke: #64748b;
+    stroke-width: 0.35;
+    fill: none;
+    opacity: 0.7;
+  }
+
+  /* ==== Etiquetas conectivas ==== */
+  .link-label-bg {
+    fill: #ffffff;
+    stroke: #cbd5e1;
+    stroke-width: 0.2;
+  }
+
+  .link-label-text {
+    font-family: 'Inter', sans-serif;
+    font-size: 2.1px;
+    font-style: italic;
+    font-weight: 500;
+    fill: #475569;
+    pointer-events: none;
+  }
+</style>

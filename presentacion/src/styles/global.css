@@ -1,0 +1,166 @@
+/* ============================================================
+   VARIABLES Y RESET
+   ============================================================ */
+:root {
+  /* Colores del mapa */
+  --bg-0: #0b1020;
+  --bg-1: #121933;
+  --bg-2: #1a2449;
+  --bg-card: #ffffff;
+  --text-0: #0f172a;
+  --text-1: #1e293b;
+  --text-muted: #64748b;
+  --text-on-dark: #e2e8f0;
+  --text-on-dark-muted: #94a3b8;
+
+  /* Ramas */
+  --ts-500: #3178c6;
+  --ts-400: #4a90d9;
+  --ts-100: #dbeafe;
+  --node-500: #3c873a;
+  --node-400: #5aa657;
+  --node-100: #dcfce7;
+  --root-500: #8b5cf6;
+  --root-100: #ede9fe;
+
+  /* Tipografía */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+
+  /* Sombras */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.08);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.12);
+  --shadow-lg: 0 10px 30px rgba(15, 23, 42, 0.2);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  min-height: 100vh;
+  font-family: var(--font-sans);
+  color: var(--text-0);
+  background:
+    radial-gradient(ellipse at top left, rgba(49, 120, 198, 0.12) 0%, transparent 50%),
+    radial-gradient(ellipse at bottom right, rgba(60, 135, 58, 0.12) 0%, transparent 50%),
+    linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+code {
+  font-family: var(--font-mono);
+  background: rgba(15, 23, 42, 0.06);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.88em;
+  color: var(--text-1);
+}
+
+strong {
+  color: var(--text-0);
+  font-weight: 600;
+}
+
+em {
+  color: var(--text-1);
+  font-style: italic;
+}
+
+/* ============================================================
+   BARRA DE HERRAMIENTAS (solo pantalla)
+   ============================================================ */
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 28px;
+  background: rgba(11, 16, 32, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-on-dark);
+}
+
+.toolbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+}
+
+.toolbar-brand .dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.toolbar-brand .dot-ts {
+  background: var(--ts-500);
+  box-shadow: 0 0 12px rgba(49, 120, 198, 0.6);
+}
+
+.toolbar-brand .dot-node {
+  background: var(--node-500);
+  box-shadow: 0 0 12px rgba(60, 135, 58, 0.6);
+}
+
+.btn-print {
+  padding: 10px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(135deg, var(--ts-500), var(--node-500));
+  color: white;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-print:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(49, 120, 198, 0.4);
+}
+
+/* ============================================================
+   REGLAS DE IMPRESIÓN GLOBALES
+   ============================================================ */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: white !important;
+    color: black !important;
+  }
+
+  .toolbar,
+  .no-print {
+    display: none !important;
+  }
+
+  code {
+    background: rgba(0, 0, 0, 0.06) !important;
+    color: black !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
